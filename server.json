@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Havesomecode/kibana-mcp-server",
+  "title": "Kibana Log Investigation",
+  "description": "Read-only Kibana log investigation and schema-aware querying.",
+  "repository": {
+    "url": "https://github.com/Havesomecode/kibana-mcp-server",
+    "source": "github"
+  },
+  "version": "2.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@havesomecode/kibana-mcp-server",
+      "version": "2.2.0",
+      "runtimeHint": "npx",
+      "packageArguments": [{ "type": "positional", "value": "serve" }],
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

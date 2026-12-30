@@ -1,5 +1,6 @@
 {
   "name": "@havesomecode/kibana-mcp-server",
+  "mcpName": "io.github.Havesomecode/kibana-mcp-server",
   "version": "0.1.0",
   "license": "MIT",
   "description": "Read-only MCP server for Kibana-backed log investigation and schema-aware querying",
