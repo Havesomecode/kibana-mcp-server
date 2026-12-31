@@ -261,19 +261,28 @@ function normalizeStatsSummary(
 function normalizeStats(
   plan: QueryPlan,
   result: KibanaSearchExecutionResult,
-): NonNullable<QueryStructuredResponse["stats"]>[number] {
-  const aggregations = asRecord(rawResponseWithAggs(result).aggs).stats_summary
-    ? asRecord(rawResponseWithAggs(result).aggs)
-    : asRecord(rawResponseWithAggs(result).aggregations);
-
-  return {
+): NonNullable<QueryStructuredResponse["stats"]> {
+  const raw = rawResponseWithAggs(result);
+  const aggs = asRecord(raw.aggs);
+  const aggregations = aggs.stats_summary || aggs.groups ? aggs : asRecord(raw.aggregations);
+  const toEntry = (container: Record<string, unknown>) => ({
     source_id: result.source.id,
     field: plan.statsField ?? "",
     summary: normalizeStatsSummary(
-      asRecord(aggregations.stats_summary),
-      asRecord(aggregations.stats_percentiles),
+      asRecord(container.stats_summary),
+      asRecord(container.stats_percentiles),
     ),
-  };
+  });
+
+  if (!plan.groupBy) {
+    return [toEntry(aggregations)];
+  }
+
+  return asArray(asRecord(aggregations.groups).buckets).map((value) => {
+    const bucket = asRecord(value);
+    // Dates and booleans have a readable key_as_string next to a numeric key.
+    return { ...toEntry(bucket), key: String(bucket.key_as_string ?? bucket.key ?? "") };
+  });
 }
 
 function normalizeGroupedTopHits(
@@ -412,7 +421,7 @@ export function normalizeQueryResponse(
   }
 
   if (plan.mode === "stats") {
-    const stats = executions.map((execution) => normalizeStats(plan, execution));
+    const stats = executions.flatMap((execution) => normalizeStats(plan, execution));
 
     return {
       query_echo: {

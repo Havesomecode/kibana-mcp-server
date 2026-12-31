@@ -82,6 +82,8 @@ Pass the previous page’s `next_cursor` as `cursor` for **single-source `hits`*
 }
 ```
 
+With `group_by`, `stats` holds one entry per bucket. Each entry has the bucket's `key` next to its `summary`, and `total` is the sum of the bucket counts.
+
 ## `grouped_top_hits` example
 
 ```json

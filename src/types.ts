@@ -246,6 +246,7 @@ export interface QueryStructuredResponse {
   stats?: Array<{
     source_id: string;
     field: string;
+    key?: string;
     summary: {
       count: number;
       min: number | null;

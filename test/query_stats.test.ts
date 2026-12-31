@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { compileQueryPlan } from "../src/query/compiler.js";
 import { normalizeQueryResponse } from "../src/query/normalize.js";
+import { formatQueryResult, queryOutputSchema } from "../src/tools/query.js";
 import type { KibanaSearchExecutionResult, SourceDefinition } from "../src/types.js";
 
 const source: SourceDefinition = {
@@ -97,6 +98,72 @@ describe("query stats mode", () => {
         p95: 39,
         p99: 40,
       },
+    });
+  });
+
+  describe("with group_by", () => {
+    const plan = compileQueryPlan(
+      {
+        source_ids: ["reload-metrics"],
+        start_time: "2026-04-02T12:00:00Z",
+        end_time: "2026-04-02T12:05:00Z",
+        mode: "stats",
+        stats_field: "total_duration_ms",
+        group_by: "trace_id",
+      },
+      [source],
+    );
+    const normalize = (rawResponse: unknown) =>
+      normalizeQueryResponse(plan, [{ source, rawResponse } as KibanaSearchExecutionResult]);
+    const bucket = (key: unknown, count: number, p95: number) => ({
+      key,
+      doc_count: count,
+      stats_summary: { count, min: 5, max: 30, avg: 17.5, sum: 17.5 * count },
+      stats_percentiles: { values: { "50.0": 17, "95.0": p95, "99.0": 30 } },
+    });
+
+    it("returns one summary per bucket and names the groups in the text", () => {
+      const result = normalize({
+        aggregations: { groups: { buckets: [bucket("trace-a", 2, 29), bucket("trace-b", 1, 10)] } },
+      });
+
+      expect(result.total).toBe(3);
+      expect(result.stats).toEqual([
+        {
+          source_id: "reload-metrics",
+          field: "total_duration_ms",
+          key: "trace-a",
+          summary: { count: 2, min: 5, max: 30, avg: 17.5, sum: 35, p50: 17, p95: 29, p99: 30 },
+        },
+        {
+          source_id: "reload-metrics",
+          field: "total_duration_ms",
+          key: "trace-b",
+          summary: { count: 1, min: 5, max: 30, avg: 17.5, sum: 17.5, p50: 17, p95: 10, p99: 30 },
+        },
+      ]);
+      expect(queryOutputSchema.parse(result).stats).toEqual(result.stats);
+      expect(formatQueryResult(result)).toBe(
+        "reload-metrics total_duration_ms [trace-a]: p95=29\n" +
+          "reload-metrics total_duration_ms [trace-b]: p95=10",
+      );
+    });
+
+    it("prefers the readable form of a key", () => {
+      const result = normalize({
+        aggs: {
+          groups: { buckets: [{ ...bucket(1, 1, 10), key_as_string: "true" }, bucket(42, 1, 10)] },
+        },
+      });
+
+      expect(result.stats?.map((entry) => entry.key)).toEqual(["true", "42"]);
+    });
+
+    it("returns no entries when there are no buckets", () => {
+      const result = normalize({ aggregations: { groups: { buckets: [] } } });
+
+      expect(result.stats).toEqual([]);
+      expect(result.total).toBe(0);
     });
   });
 });
