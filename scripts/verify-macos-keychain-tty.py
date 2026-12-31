@@ -22,7 +22,7 @@ def probe_getpass():
     )
     result = subprocess.run(
         [sys.executable, "-c", code], input=payload,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        capture_output=True, check=False,
         start_new_session=True, timeout=5,
     )
     assert result.returncode == 0
@@ -69,7 +69,7 @@ def report(mode, code, output):
 
 node, script = sys.argv[1:3]
 result = subprocess.run(
-    [node, script, "--timeout"], stdin=subprocess.DEVNULL,
+    [node, script, "--timeout"], stdin=subprocess.DEVNULL, check=False,
     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     start_new_session=True, timeout=100,
 )
