@@ -198,6 +198,7 @@ export const queryOutputSchema = z.object({
         buckets: z.array(
           z.object({
             key: z.union([z.number(), z.string()]),
+            key_as_string: z.string().optional(),
             count: z.number(),
           }),
         ),
@@ -224,7 +225,6 @@ export const queryOutputSchema = z.object({
         source_id: z.string(),
         field: z.string(),
         key: z.string().optional(),
-        key_as_string: z.string().optional(),
         summary: z.object({
           count: z.number(),
           min: z.number().nullable(),
