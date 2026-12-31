@@ -2,6 +2,10 @@
 
 Read Kibana logs with an agent. No Elasticsearch or Kibana writes, no guessed indexes.
 
+![Terminal showing an MCP discover call returning three configured example sources](docs/images/discover-demo.png)
+
+The `discover` response above uses the bundled fictional catalog; it does not contact Kibana. To reproduce it from a built checkout, run `node scripts/demo-discover.mjs`.
+
 ## Quick start
 
 Use Node.js 22+, `codex` on `PATH`, and a reachable Kibana base URL with basic auth. Run:
