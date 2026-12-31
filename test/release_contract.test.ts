@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -63,12 +63,28 @@ describe("release contract", () => {
     expect(releaseWorkflow).toContain("npm run release");
 
     expect(semanticWorkflow).toContain("pull_request:");
-    expect(semanticWorkflow).toContain("commitlint");
     expect(semanticWorkflow).toContain("PR_TITLE: ${{ github.event.pull_request.title }}");
-    expect(semanticWorkflow).toContain("printf '%s\\n' \"$PR_TITLE\" | npx commitlint --verbose");
-    expect(semanticWorkflow).not.toContain(
-      "printf '%s\\n' '${{ github.event.pull_request.title }}'",
-    );
+    const titleScript = semanticWorkflow.match(
+      /\n {8}shell: bash\n {8}run: \|\n((?: {10}.*\n?)+)/,
+    )?.[1];
+    expect(titleScript).toBeDefined();
+    expect(titleScript).not.toContain("${{");
+
+    for (const [title, expected] of [
+      ["feat: add a feature", 0],
+      ["fix(api)!: change behavior", 0],
+      ["invalid title", 1],
+      ["feat: ", 1],
+      ["feat: $(printf injected >&2)", 0],
+      ["invalid'; printf injected >&2; #", 1],
+    ] as const) {
+      const result = spawnSync("bash", ["-e", "-o", "pipefail", "-c", titleScript ?? ""], {
+        env: { ...process.env, PR_TITLE: title },
+        encoding: "utf8",
+      });
+      expect(result.status, title).toBe(expected);
+      expect(result.stderr, title).not.toContain("injected");
+    }
   });
 
   it("passes the repo-local release contract verifier", () => {

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -74,8 +75,36 @@ if (!semanticWorkflow.includes("pull_request:")) {
   throw new Error("semantic input workflow must validate pull requests.");
 }
 
-if (!semanticWorkflow.includes("commitlint")) {
-  throw new Error("semantic input workflow must validate PR titles with commitlint.");
+if (!semanticWorkflow.includes("PR_TITLE: ${{ github.event.pull_request.title }}")) {
+  throw new Error("semantic input workflow must pass the PR title through the environment.");
+}
+
+const titleScript = semanticWorkflow.match(
+  /\n {8}shell: bash\n {8}run: \|\n((?: {10}.*\n?)+)/,
+)?.[1];
+if (!titleScript || titleScript.includes("${{")) {
+  throw new Error(
+    "semantic input workflow must validate titles in bash without expression interpolation.",
+  );
+}
+
+for (const [title, expected] of [
+  ["feat: add a feature", 0],
+  ["fix(api)!: change behavior", 0],
+  ["invalid title", 1],
+  ["feat: ", 1],
+  ["feat: $(printf injected >&2)", 0],
+  ["invalid'; printf injected >&2; #", 1],
+]) {
+  const result = spawnSync("bash", ["-e", "-o", "pipefail", "-c", titleScript], {
+    env: { ...process.env, PR_TITLE: title },
+    encoding: "utf8",
+  });
+  if (result.status !== expected || result.stderr.includes("injected")) {
+    throw new Error(
+      `PR title validation failed for ${JSON.stringify(title)}: ${result.error ?? result.stderr}`,
+    );
+  }
 }
 
 console.log("Release contract verified.");
