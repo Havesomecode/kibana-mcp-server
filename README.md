@@ -92,6 +92,10 @@ Do not infer a Git tag from an npm version. Use the exact package's `gitHead`; p
 
 Documentation sources: `website/`. Support and release policy: `docs/project/`. Version record: GitHub Releases, not the checkout's `package.json`. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for contributions and private vulnerability reports.
 
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=Havesomecode/kibana-mcp-server)](https://github.com/Havesomecode/kibana-mcp-server/graphs/contributors)
+
 ## Development
 
 ```bash
