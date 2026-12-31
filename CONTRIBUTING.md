@@ -21,6 +21,19 @@
 - `npm test` - Vitest suite
 - `npm run verify` - full CI equivalent (lint, types, tests, build, entrypoint check)
 
+## Lint and Git hooks
+
+PRs check the title, every commit message, and code. Dependabot PRs skip the commit-message check; the title and code checks still run.
+
+```bash
+npm ci
+npx --no-install commitlint --from <base-sha> --to <head-sha> --verbose
+npm run check
+uvx ruff@0.17.8 check .
+```
+
+Optionally install Lefthook 2.3.3 and run `lefthook install` once. It checks commit messages and staged Python and Biome-supported files on commit, and runs Ruff and the project's full check on push. Git hooks are shared across worktrees.
+
 ## Source Catalogs
 
 1. Use connection bootstrap for an empty managed catalog saved with the machine profile. Add indexes through `configure_index` only with explicit user approval.
