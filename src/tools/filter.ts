@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { KibanaClient } from "../kibana/client.js";
 import type { SchemaCatalog } from "../kibana/schema_catalog.js";
 import type { SourceCatalog } from "../kibana/source_catalog.js";
-import { executeQuery, queryOutputSchema } from "./query.js";
+import { executeQuery, histogramIntervalSchema, queryOutputSchema } from "./query.js";
 
 const exactFilterSchema = z.object({
   field: z.string().min(1),
@@ -36,7 +36,7 @@ export const filterInputSchema = z
     extract_nested: z.boolean().default(false),
     stats_field: z.string().min(1).optional(),
     top_hits_size: z.number().int().positive().max(100).default(1),
-    histogram_interval: z.string().min(1).optional(),
+    histogram_interval: histogramIntervalSchema.optional(),
     group_by: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {

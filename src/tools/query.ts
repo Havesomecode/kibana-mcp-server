@@ -18,6 +18,10 @@ const nestedQueryFilterSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean()]),
 });
 
+export const histogramIntervalSchema = z
+  .string()
+  .regex(/^[1-9][0-9]*(?:ms|s|m|h|d)$/, "Use a positive integer followed by ms, s, m, h or d");
+
 export const queryInputSchema = z
   .object({
     source_ids: z.array(z.string().min(1)).min(1),
@@ -36,7 +40,7 @@ export const queryInputSchema = z
     extract_nested: z.boolean().default(false),
     stats_field: z.string().min(1).optional(),
     top_hits_size: z.number().int().positive().max(100).default(1),
-    histogram_interval: z.string().min(1).optional(),
+    histogram_interval: histogramIntervalSchema.optional(),
     group_by: z.string().min(1).optional(),
   })
   .superRefine((value, ctx) => {
