@@ -10,7 +10,7 @@ const readText = (path) => readFileSync(resolve(repoRoot, path), "utf8");
 const pkg = readJson("package.json");
 const releaseConfig = readJson(".releaserc.json");
 const releaseWorkflow = readText(".github/workflows/release.yml");
-const semanticWorkflow = readText(".github/workflows/semantic-commits.yml");
+const semanticWorkflow = readText(".github/workflows/semantic-commits.yml").replace(/\r\n/g, "\n");
 
 if (pkg.name !== "@havesomecode/kibana-mcp-server") {
   throw new Error(`Unexpected package name: ${pkg.name}`);

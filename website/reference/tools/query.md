@@ -55,7 +55,7 @@ Every response includes `query_echo`: sources, bounds, filters and mode actually
 
 ## Cursor pagination
 
-For large hit sets, pass `cursor`. Supported only for **single-source `hits`** queries:
+Pass the previous page’s `next_cursor` as `cursor` for **single-source `hits`** queries. Keep the same source, sort direction, and resolved sort field. If any of these change or the cursor is invalid, start again without a cursor.
 
 ```json
 {

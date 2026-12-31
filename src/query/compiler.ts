@@ -11,7 +11,7 @@ import type {
   SourceDefinition,
   SourceFieldDescriptor,
 } from "../types.js";
-import { decodeQueryCursor } from "./cursor.js";
+import { decodeQueryCursor, invalidCursorMessage } from "./cursor.js";
 
 interface CompileQueryOptions {
   resolveFieldAliases?: boolean;
@@ -433,7 +433,16 @@ function buildElasticBody(
   };
 
   if (request.mode === "hits") {
-    const cursor = request.cursor ? decodeQueryCursor(request.cursor) : undefined;
+    const cursor = request.cursor === undefined ? undefined : decodeQueryCursor(request.cursor);
+    if (
+      cursor &&
+      (cursor.source_id !== source.id ||
+        cursor.sort !== request.sort ||
+        cursor.sort_by !== resolvedSortBy)
+    ) {
+      throw new Error(invalidCursorMessage);
+    }
+
     return {
       ...baseBody,
       size: request.limit,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { compileQueryPlan } from "../src/query/compiler.js";
-import type { SourceDefinition, SourceFieldDescriptor } from "../src/types.js";
+import { encodeQueryCursor } from "../src/query/cursor.js";
+import type { QueryRequest, SourceDefinition, SourceFieldDescriptor } from "../src/types.js";
 
 const source: SourceDefinition = {
   id: "app-logs",
@@ -188,31 +189,58 @@ describe("compileQueryPlan", () => {
     expect(plan.sourceQueries[0]?.advisories[0]?.kind).toBe("schema_unavailable");
   });
 
-  it("applies search_after values when a cursor is provided", () => {
-    const cursor = Buffer.from(
-      JSON.stringify({
-        source_id: "app-logs",
-        sort: "desc",
-        sort_by: "traceId",
-        values: ["trace-123"],
-      }),
-      "utf8",
-    ).toString("base64url");
+  describe("hits pagination", () => {
+    const request: QueryRequest = {
+      source_ids: [source.id],
+      start_time: "2026-04-02T12:00:00Z",
+      end_time: "2026-04-02T12:05:00Z",
+      mode: "hits",
+      sort_by: "trace_id",
+    };
+    const payload = {
+      source_id: source.id,
+      sort: "desc" as const,
+      sort_by: "traceId",
+      values: ["trace-123"],
+    };
 
-    const plan = compileQueryPlan(
-      {
-        source_ids: ["app-logs"],
-        start_time: "2026-04-02T12:00:00Z",
-        end_time: "2026-04-02T12:05:00Z",
-        mode: "hits",
-        cursor,
-        limit: 25,
-      },
-      [source],
-    );
+    it("applies search_after when the cursor matches the resolved sort field", () => {
+      const plan = compileQueryPlan({ ...request, cursor: encodeQueryCursor(payload) }, [source]);
 
-    expect(plan.sourceQueries[0]?.request.body).toMatchObject({
-      search_after: ["trace-123"],
+      expect(plan.sourceQueries[0]?.request.body).toMatchObject({
+        search_after: ["trace-123"],
+      });
+    });
+
+    it.each([
+      { field: "source_id", cursor: encodeQueryCursor({ ...payload, source_id: "other-logs" }) },
+      { field: "sort", cursor: encodeQueryCursor({ ...payload, sort: "asc" }) },
+      { field: "sort_by", cursor: encodeQueryCursor({ ...payload, sort_by: "@timestamp" }) },
+    ])("rejects a cursor with a mismatched $field", ({ cursor }) => {
+      expect(() => compileQueryPlan({ ...request, cursor }, [source])).toThrow(/without a cursor/i);
+    });
+
+    it.each([
+      { shape: "null payload", data: null },
+      { shape: "missing values", data: { ...payload, values: undefined } },
+      { shape: "non-array values", data: { ...payload, values: "trace-123" } },
+      { shape: "empty values", data: { ...payload, values: [] } },
+    ])("rejects a decoded cursor with $shape", ({ data }) => {
+      const cursor = Buffer.from(JSON.stringify(data)).toString("base64url");
+
+      expect(() => compileQueryPlan({ ...request, cursor }, [source])).toThrow(/without a cursor/i);
+    });
+
+    it("rejects an invalid character appended to an otherwise valid cursor", () => {
+      const cursor = `${encodeQueryCursor(payload)}!`;
+
+      expect(() => compileQueryPlan({ ...request, cursor }, [source])).toThrow(/without a cursor/i);
+    });
+
+    it("tells the caller how to restart after receiving a truncated cursor", () => {
+      const cursor = encodeQueryCursor(payload).slice(0, -4);
+
+      expect(() => compileQueryPlan({ ...request, cursor }, [source])).toThrow(/without a cursor/i);
     });
   });
 });

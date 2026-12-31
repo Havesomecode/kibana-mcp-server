@@ -55,7 +55,7 @@ describe("release contract", () => {
     const semanticWorkflow = readFileSync(
       resolve(repoRoot, ".github/workflows/semantic-commits.yml"),
       "utf8",
-    );
+    ).replace(/\r\n/g, "\n");
 
     expect(releaseWorkflow).toContain("fetch-depth: 0");
     expect(releaseWorkflow).toContain("id-token: write");
