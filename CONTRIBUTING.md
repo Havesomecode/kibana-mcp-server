@@ -54,4 +54,4 @@ Report blocked schema endpoints when relevant: `describe_fields` can fail, and e
 
 ## Security
 
-Report vulnerabilities via the process in `SECURITY.md`.
+See the [Code of Conduct](CODE_OF_CONDUCT.md) and report vulnerabilities via [SECURITY.md](SECURITY.md).
