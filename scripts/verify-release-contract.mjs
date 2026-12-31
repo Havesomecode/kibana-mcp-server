@@ -46,6 +46,7 @@ const pluginNames = releaseConfig.plugins.map((plugin) =>
 const expectedPlugins = [
   "@semantic-release/commit-analyzer",
   "@semantic-release/release-notes-generator",
+  "./scripts/github-release-notes.mjs",
   "@semantic-release/npm",
   "@semantic-release/github",
 ];

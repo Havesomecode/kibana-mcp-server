@@ -39,6 +39,7 @@ describe("release contract", () => {
     expect(pluginNames).toEqual([
       "@semantic-release/commit-analyzer",
       "@semantic-release/release-notes-generator",
+      "./scripts/github-release-notes.mjs",
       "@semantic-release/npm",
       "@semantic-release/github",
     ]);
