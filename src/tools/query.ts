@@ -198,7 +198,6 @@ export const queryOutputSchema = z.object({
         buckets: z.array(
           z.object({
             key: z.union([z.number(), z.string()]),
-            key_as_string: z.string().optional(),
             count: z.number(),
           }),
         ),
@@ -224,6 +223,8 @@ export const queryOutputSchema = z.object({
       z.object({
         source_id: z.string(),
         field: z.string(),
+        key: z.string().optional(),
+        key_as_string: z.string().optional(),
         summary: z.object({
           count: z.number(),
           min: z.number().nullable(),
@@ -335,7 +336,10 @@ export function formatQueryResult(result: z.infer<typeof queryOutputSchema>): st
 
   if (result.stats) {
     return result.stats
-      .map((entry) => `${entry.source_id} ${entry.field}: p95=${entry.summary.p95 ?? "n/a"}`)
+      .map((entry) => {
+        const group = entry.key === undefined ? "" : ` [${entry.key}]`;
+        return `${entry.source_id} ${entry.field}${group}: p95=${entry.summary.p95 ?? "n/a"}`;
+      })
       .join("\n");
   }
 
