@@ -32,9 +32,24 @@ function extractTotal(rawResponse: Record<string, unknown>): number {
   return 0;
 }
 
+function readField(document: Record<string, unknown>, field: string): unknown {
+  // Elasticsearch can return a literal dotted key even when a nested path also exists.
+  if (Object.hasOwn(document, field)) return document[field];
+  if (!field.includes(".")) return undefined;
+
+  let value: unknown = document;
+  for (const key of field.split(".")) {
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.hasOwn(value, key)) {
+      return undefined;
+    }
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
 function extractSummary(rawDocument: Record<string, unknown>, defaultTextFields: string[]): string {
   for (const field of [...defaultTextFields, "message", "log", "event.original"]) {
-    const candidate = rawDocument[field];
+    const candidate = readField(rawDocument, field);
     if (typeof candidate === "string" && candidate.trim() !== "") {
       return candidate;
     }
@@ -48,8 +63,9 @@ function extractSelectedFields(
   evidenceFields: string[],
 ): Record<string, unknown> {
   return evidenceFields.reduce<Record<string, unknown>>((selected, fieldName) => {
-    if (fieldName in rawDocument) {
-      selected[fieldName] = rawDocument[fieldName];
+    const value = readField(rawDocument, fieldName);
+    if (value !== undefined) {
+      selected[fieldName] = value;
     }
     return selected;
   }, {});
@@ -102,14 +118,12 @@ function normalizeRawHit(
   hitRecord: Record<string, unknown>,
 ): NormalizedHit {
   const rawDocument = asRecord(hitRecord._source);
+  const timestamp = readField(rawDocument, result.source.timeField);
   const nestedMatches = extractNestedMatches(hitRecord);
 
   return {
     source_id: result.source.id,
-    timestamp:
-      typeof rawDocument[result.source.timeField] === "string"
-        ? (rawDocument[result.source.timeField] as string)
-        : null,
+    timestamp: typeof timestamp === "string" ? timestamp : null,
     summary: extractSummary(rawDocument, result.source.defaultTextFields),
     document_id: typeof hitRecord._id === "string" ? hitRecord._id : null,
     index: typeof hitRecord._index === "string" ? hitRecord._index : null,
@@ -193,8 +207,12 @@ function sortHitsGlobally(plan: QueryPlan, hits: NormalizedHit[]): NormalizedHit
     const leftSortField = resolvedSortByBySource.get(left.source_id);
     const rightSortField = resolvedSortByBySource.get(right.source_id);
 
-    const leftSortValue = leftSortField ? left.raw_document[leftSortField] : left.timestamp;
-    const rightSortValue = rightSortField ? right.raw_document[rightSortField] : right.timestamp;
+    const leftSortValue = leftSortField
+      ? readField(left.raw_document, leftSortField)
+      : left.timestamp;
+    const rightSortValue = rightSortField
+      ? readField(right.raw_document, rightSortField)
+      : right.timestamp;
     const comparison = compareSortValues(leftSortValue, rightSortValue, plan.sort);
 
     if (comparison !== 0) {

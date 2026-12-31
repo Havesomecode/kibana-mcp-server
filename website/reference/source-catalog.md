@@ -20,6 +20,8 @@ Define each logical source with:
 - `backend` describing how the source is queried
 - optional `schema` describing how field introspection is performed for `describe_fields` and other schema-dependent features
 
+For hit timestamps, summaries, evidence and sorting, a name like `service.name` first matches a literal key in `_source`. If the key is absent, the server looks for `name` inside `service`. The result keeps `service.name` as the key in `selected_fields`. This lookup does not traverse arrays.
+
 ## Search backends
 
 - `kibana_internal_search_es`

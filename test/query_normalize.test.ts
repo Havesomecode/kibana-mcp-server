@@ -68,6 +68,54 @@ describe("normalizeQueryResponse", () => {
     expect(result.query_echo.resolved_sort_by_by_source?.[0]?.resolved_sort_by).toBe("duration_ms");
   });
 
+  it("resolves dotted fields in hits and prefers literal keys over nested values", () => {
+    const nestedSource = {
+      ...source,
+      timeField: "event.created",
+      evidenceFields: ["service.name", "trace.id", "host.name", "labels.name"],
+    };
+    const plan: QueryPlan = {
+      mode: "hits",
+      startTime: "2026-04-02T12:00:00Z",
+      endTime: "2026-04-02T12:05:00Z",
+      sort: "asc",
+      sortBy: "event.duration",
+      limit: 10,
+      sourceIds: [source.id],
+      sourceQueries: [
+        {
+          source: nestedSource,
+          resolvedFilters: [],
+          resolvedNestedFilters: [],
+          resolvedSortBy: "event.duration",
+          advisories: [],
+          request: { body: {} },
+        },
+      ],
+    };
+    const slow = { event: { duration: 42, created: plan.startTime, original: "slow" } };
+    const fast = {
+      event: { duration: 0, created: plan.endTime, original: "fast" },
+      service: { name: "api" },
+      trace: { id: "nested" },
+      "trace.id": null,
+      host: null,
+      labels: [{ name: "internal" }],
+    };
+
+    const result = normalizeQueryResponse(plan, [
+      {
+        source: nestedSource,
+        rawResponse: { hits: { total: 2, hits: [{ _source: slow }, { _source: fast }] } },
+      },
+    ]);
+
+    expect(result.hits?.map((hit) => hit.summary)).toEqual(["fast", "slow"]);
+    expect(result.hits?.[0]?.timestamp).toBe(plan.endTime);
+    expect(result.hits?.[0]?.selected_fields).toEqual({ "service.name": "api", "trace.id": null });
+    expect(result.hits?.[1]?.selected_fields).toEqual({});
+  });
+
   it("normalizes grouped counts", () => {
     const plan: QueryPlan = {
       mode: "terms",
