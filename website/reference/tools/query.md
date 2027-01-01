@@ -47,7 +47,7 @@ Input:
 ## Field resolution
 
 - Exact filters and grouped bucket fields use field-hint aliases and, with metadata, schema-aware exact-field preference.
-- Rewriting `event` to safer exact field `event.keyword` returns an advisory.
+- Rewriting `event` to safer exact field `event.keyword` returns an advisory. For `group_by`, each source whose bucket field is rewritten reports the requested and resolved field names.
 - Without metadata, queries use the requested field and return `schema_unavailable`; exact-safe resolution is not claimed.
 - Nested filters require working `schema` metadata; otherwise they fail early with a configuration error, not a backend 404.
 
