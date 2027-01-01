@@ -3,6 +3,7 @@
 Usage: python3 verify-macos-keychain-tty.py /absolute/node ./native.mjs
 Only bounded PASS/FAIL output is emitted; captured native output stays private.
 """
+
 import os
 import pty
 import select
@@ -21,12 +22,15 @@ def probe_getpass():
         "print('RESULT_LENGTH='+str(len(value)), flush=True)"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code], input=payload,
-        capture_output=True, check=False,
-        start_new_session=True, timeout=5,
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        check=False,
+        start_new_session=True,
+        timeout=5,
     )
     assert result.returncode == 0
-    assert result.stdout.strip() == f"RESULT_LENGTH={len(payload)-1}".encode()
+    assert result.stdout.strip() == f"RESULT_LENGTH={len(payload) - 1}".encode()
     reader, writer = os.pipe()
     os.write(writer, payload)
     os.close(writer)
@@ -49,7 +53,9 @@ def probe_getpass():
         os.killpg(pid, signal.SIGKILL)
         os.waitpid(pid, 0)
         os.close(master)
-    print("PASS old getpass boundary: stdin read without TTY; controlling TTY ignores pipe and blocks; child reaped; no keychain accessed")
+    print(
+        "PASS old getpass boundary: stdin read without TTY; controlling TTY ignores pipe and blocks; child reaped; no keychain accessed"
+    )
 
 
 if sys.argv[1:] == ["--probe-getpass"]:
@@ -69,9 +75,13 @@ def report(mode, code, output):
 
 node, script = sys.argv[1:3]
 result = subprocess.run(
-    [node, script, "--timeout"], stdin=subprocess.DEVNULL, check=False,
-    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-    start_new_session=True, timeout=100,
+    [node, script, "--timeout"],
+    stdin=subprocess.DEVNULL,
+    check=False,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    start_new_session=True,
+    timeout=100,
 )
 ok = report("no TTY", result.returncode, result.stdout)
 
@@ -105,5 +115,8 @@ try:
 finally:
     os.close(master)
 _, status = os.waitpid(pid, 0)
-ok = report("controlling TTY + piped stdin", os.waitstatus_to_exitcode(status), output) and ok
+ok = (
+    report("controlling TTY + piped stdin", os.waitstatus_to_exitcode(status), output)
+    and ok
+)
 sys.exit(0 if ok else 1)
