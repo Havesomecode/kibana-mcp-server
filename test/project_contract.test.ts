@@ -29,9 +29,9 @@ describe("project contract", () => {
   it("keeps GitHub Pages deployment aligned with the built documentation site", () => {
     const workflow = readFileSync(resolve(repoRoot, ".github/workflows/pages.yml"), "utf8");
 
-    expect(workflow).toContain("actions/configure-pages@v5");
-    expect(workflow).toContain("actions/upload-pages-artifact@v3");
-    expect(workflow).toContain("actions/deploy-pages@v4");
+    expect(workflow).toMatch(/actions\/configure-pages@[0-9a-f]{40} # v5\./);
+    expect(workflow).toMatch(/actions\/upload-pages-artifact@[0-9a-f]{40} # v3\./);
+    expect(workflow).toMatch(/actions\/deploy-pages@[0-9a-f]{40} # v4\./);
     expect(workflow).toContain("npm run docs:build");
     expect(workflow).toContain("path: website/.vitepress/dist");
     expect(workflow).toContain("pages: write");
