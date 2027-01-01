@@ -14,7 +14,7 @@
 
 ## Development Scripts
 
-- `npm run lint` - Biome lint
+- `npm run lint` - Biome lint (warnings fail)
 - `npm run format` - Biome format (writes)
 - `npm run format:check` - Biome format check
 - `npm run check:types` - TypeScript typecheck
@@ -23,16 +23,18 @@
 
 ## Lint and Git hooks
 
-PRs check the title, every commit message, and code. Dependabot PRs skip the commit-message check; the title and code checks still run.
+PRs check the title, every commit message, code, formatting and workflows; pushes to `master` run the same checks except the title. Lint warnings fail. Dependabot PRs skip the commit-message check. Actions are pinned by commit SHA (`uses: owner/repo@<sha> # vX.Y.Z`).
 
 ```bash
 npm ci
 npx --no-install commitlint --from <base-sha> --to <head-sha> --verbose
 npm run check
 uvx ruff@0.17.8 check .
+uvx ruff@0.17.8 format --check .
+uvx --from actionlint-py==1.7.12.25 actionlint
 ```
 
-Optionally install Lefthook 2.3.3 and run `lefthook install` once. It checks commit messages and staged Python and Biome-supported files on commit, and runs Ruff and the project's full check on push. Git hooks are shared across worktrees.
+Optionally install Lefthook 2.3.3 and run `lefthook install` once. On commit it checks the message, formats staged files and runs lint, types and actionlint as the staged files require; on push it runs the CI lint, format, type and workflow checks. Git hooks are shared across worktrees.
 
 ## Source Catalogs
 
