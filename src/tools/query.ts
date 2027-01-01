@@ -319,13 +319,16 @@ export async function executeQuery(
   return queryOutputSchema.parse(normalizeQueryResponse(plan, executions));
 }
 
-export function formatQueryResult(result: z.infer<typeof queryOutputSchema>): string {
+export function formatQueryResult(
+  result: z.infer<typeof queryOutputSchema>,
+  hitLabel = "hits",
+): string {
   if (result.hits) {
     const preview = result.hits
       .slice(0, 5)
       .map((hit) => `[${hit.timestamp ?? "no-timestamp"}] ${hit.source_id}: ${hit.summary}`)
       .join("\n");
-    return `Returned ${result.hits.length} hits (total=${result.total}).\n${preview}`;
+    return `Returned ${result.hits.length} ${hitLabel} (total=${result.total}).\n${preview}`;
   }
 
   if (result.counts_by_source) {

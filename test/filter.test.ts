@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { SchemaCatalog } from "../src/kibana/schema_catalog.js";
 import { SourceCatalog } from "../src/kibana/source_catalog.js";
-import { executeFilter, filterInputSchema } from "../src/tools/filter.js";
-import { queryInputSchema } from "../src/tools/query.js";
+import {
+  createFilterCallToolResult,
+  executeFilter,
+  filterInputSchema,
+  formatFilterResult,
+} from "../src/tools/filter.js";
+import { formatQueryResult, queryInputSchema } from "../src/tools/query.js";
 import type { SourceDefinition, SourceFieldDescriptor } from "../src/types.js";
 
 it("validates fixed histogram intervals before querying Kibana", () => {
@@ -104,6 +109,8 @@ describe("executeFilter", () => {
     );
 
     expect(result.total).toBe(0);
+    expect(formatFilterResult(result)).toContain("Returned 0 exact-field matches (total=0).");
+    expect(formatQueryResult(result)).toContain("Returned 0 hits (total=0).");
     expect(result.query_echo.filters[0]?.resolved_field).toBe("trace_id");
     expect(result.query_echo.sort_by).toBe("total_duration_ms");
     expect(result.query_echo.resolved_sort_by_by_source?.[0]?.resolved_sort_by).toBe(
@@ -118,6 +125,50 @@ describe("executeFilter", () => {
       sort: [{ total_duration_ms: { order: "desc" } }],
     });
   });
+
+  it.each([
+    {
+      mode: "stats",
+      options: { stats_field: "duration_ms" },
+      aggregations: {
+        stats_summary: { count: 2, min: 10, max: 30, avg: 20, sum: 40 },
+        stats_percentiles: { values: { "95.0": 29 } },
+      },
+      expected: "app-logs duration_ms: p95=29",
+    },
+    {
+      mode: "grouped_top_hits",
+      options: { group_by: "traceId", sort_by: "duration_ms" },
+      aggregations: {
+        groups: {
+          buckets: [
+            { key: "req-1", doc_count: 1, top_hits: { hits: { hits: [{ _id: "doc-1" }] } } },
+            { key: "req-2", doc_count: 1, top_hits: { hits: { hits: [{ _id: "doc-2" }] } } },
+          ],
+        },
+      },
+      expected: "app-logs grouped top hits: 2 buckets",
+    },
+  ])(
+    "returns a text summary alongside the structured $mode result",
+    async ({ mode, options, aggregations, expected }) => {
+      const input = filterInputSchema.parse({
+        source_ids: [source.id],
+        start_time: "2026-04-02T12:00:00Z",
+        end_time: "2026-04-02T12:05:00Z",
+        field: "event.keyword",
+        value: "refresh",
+        mode,
+        ...options,
+      });
+      const result = await executeFilter(input, new SourceCatalog([source]), {
+        executeMany: async () => [{ source, rawResponse: { aggregations } }],
+      });
+      const response = createFilterCallToolResult(result);
+      expect(response.content).toEqual([{ type: "text", text: expected }]);
+      expect(response.structuredContent).toEqual(result);
+    },
+  );
 
   it("rejects sort_by outside hits mode", async () => {
     expect(() =>

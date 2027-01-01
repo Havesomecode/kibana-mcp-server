@@ -4,7 +4,12 @@ import { z } from "zod";
 import type { KibanaClient } from "../kibana/client.js";
 import type { SchemaCatalog } from "../kibana/schema_catalog.js";
 import type { SourceCatalog } from "../kibana/source_catalog.js";
-import { executeQuery, histogramIntervalSchema, queryOutputSchema } from "./query.js";
+import {
+  executeQuery,
+  formatQueryResult,
+  histogramIntervalSchema,
+  queryOutputSchema,
+} from "./query.js";
 
 const exactFilterSchema = z.object({
   field: z.string().min(1),
@@ -146,27 +151,7 @@ export async function executeFilter(
 }
 
 export function formatFilterResult(result: z.infer<typeof filterOutputSchema>): string {
-  if (result.hits) {
-    const preview = result.hits
-      .slice(0, 5)
-      .map((hit) => `[${hit.timestamp ?? "no-timestamp"}] ${hit.source_id}: ${hit.summary}`)
-      .join("\n");
-    return `Returned ${result.hits.length} exact-field matches (total=${result.total}).\n${preview}`;
-  }
-
-  if (result.counts_by_source) {
-    return result.counts_by_source.map((count) => `${count.source_id}: ${count.count}`).join("\n");
-  }
-
-  if (result.histograms) {
-    return result.histograms
-      .map((histogram) => `${histogram.source_id}: ${histogram.buckets.length} histogram buckets`)
-      .join("\n");
-  }
-
-  return (result.groups ?? [])
-    .map((group) => `${group.source_id} grouped by ${group.field}: ${group.buckets.length} buckets`)
-    .join("\n");
+  return formatQueryResult(result, "exact-field matches");
 }
 
 export function createFilterCallToolResult(

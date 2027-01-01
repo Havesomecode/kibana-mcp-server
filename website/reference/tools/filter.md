@@ -30,5 +30,6 @@ Input:
 ```
 
 - Returns the same structured output envelope as `query`, without field-hint alias rewrites.
+- Text summaries show the p95 value per source for `stats` and the bucket count per source for `grouped_top_hits`.
 - With schema metadata, a logical text field such as `event` may still promote to preferred exact field `event.keyword`. An exact backend field such as `event.keyword` is used as-is.
 - `sort_by` supports `hits` and `grouped_top_hits`.
