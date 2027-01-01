@@ -352,6 +352,7 @@ function buildElasticBody(
   resolvedFilters: ResolvedQueryFilter[],
   resolvedNestedFilters: ResolvedNestedQueryFilter[],
   resolvedSortBy: string,
+  advisories: FieldResolutionAdvisory[],
   options: CompileQueryOptions,
 ): Record<string, unknown> {
   const must: Record<string, unknown>[] = [
@@ -473,6 +474,13 @@ function buildElasticBody(
     };
   }
 
+  const groupBy = request.group_by
+    ? resolveFieldName(source, request.group_by, "group_by", options)
+    : undefined;
+  if (groupBy?.advisory) {
+    advisories.push(groupBy.advisory);
+  }
+
   if (request.mode === "stats") {
     if (!request.stats_field) {
       throw new Error("stats_field is required when mode is 'stats'");
@@ -480,14 +488,14 @@ function buildElasticBody(
 
     const statsField = resolveRequestedFieldAlias(source, request.stats_field, options);
 
-    if (request.group_by) {
+    if (groupBy) {
       return {
         ...baseBody,
         size: 0,
         aggs: {
           groups: {
             terms: {
-              field: resolveFieldName(source, request.group_by, "group_by", options).resolvedField,
+              field: groupBy.resolvedField,
               size: request.limit,
             },
             aggs: {
@@ -528,7 +536,7 @@ function buildElasticBody(
   }
 
   if (request.mode === "grouped_top_hits") {
-    if (!request.group_by) {
+    if (!groupBy) {
       throw new Error("group_by is required when mode is 'grouped_top_hits'");
     }
 
@@ -538,7 +546,7 @@ function buildElasticBody(
       aggs: {
         groups: {
           terms: {
-            field: resolveFieldName(source, request.group_by, "group_by", options).resolvedField,
+            field: groupBy.resolvedField,
             size: request.limit,
           },
           aggs: {
@@ -554,7 +562,7 @@ function buildElasticBody(
     };
   }
 
-  if (!request.group_by) {
+  if (!groupBy) {
     throw new Error("group_by is required when mode is 'terms'");
   }
 
@@ -564,7 +572,7 @@ function buildElasticBody(
     aggs: {
       groups: {
         terms: {
-          field: resolveFieldName(source, request.group_by, "group_by", options).resolvedField,
+          field: groupBy.resolvedField,
           size: request.limit,
         },
       },
@@ -611,6 +619,7 @@ function compileSourceQuery(
         resolvedFilters,
         nestedCompilation.resolvedNestedFilters,
         resolvedSortBy,
+        advisories,
         options,
       ),
     },

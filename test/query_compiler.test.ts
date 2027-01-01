@@ -93,6 +93,46 @@ describe("compileQueryPlan", () => {
     });
   });
 
+  it.each(["terms", "grouped_top_hits", "stats"] as const)(
+    "reports the actual grouping field once for each rewritten source in %s mode",
+    (mode) => {
+      const otherSource = { ...source, id: "other-logs" };
+      const plan = compileQueryPlan(
+        {
+          source_ids: [source.id, otherSource.id],
+          start_time: "2026-04-02T12:00:00Z",
+          end_time: "2026-04-02T12:05:00Z",
+          mode,
+          group_by: "event",
+          ...(mode === "stats" ? { stats_field: "duration" } : {}),
+          ...(mode === "grouped_top_hits" ? { sort_by: "trace_id" } : {}),
+          filters: [{ field: "event", value: "CACHE_REFRESH_PHASES" }],
+        },
+        [source, otherSource],
+        { sourceSchemas: new Map([[source.id, sourceSchema]]) },
+      );
+
+      const [rewritten, unchanged] = plan.sourceQueries;
+      expect(rewritten?.request.body).toMatchObject({
+        aggs: { groups: { terms: { field: "event.keyword" } } },
+      });
+      expect(rewritten?.advisories).toMatchObject([
+        { kind: "preferred_exact_field", purpose: "filter" },
+        {
+          kind: "preferred_exact_field",
+          purpose: "group_by",
+          source_id: source.id,
+          requested_field: "event",
+          resolved_field: "event.keyword",
+        },
+      ]);
+      expect(unchanged?.request.body).toMatchObject({
+        aggs: { groups: { terms: { field: "event" } } },
+      });
+      expect(unchanged?.advisories).toEqual([]);
+    },
+  );
+
   it("preserves exact field names when alias resolution is disabled", () => {
     const plan = compileQueryPlan(
       {
