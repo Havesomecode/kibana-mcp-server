@@ -39,7 +39,7 @@ Input:
 | --- | --- | --- |
 | `hits` | | `sort_by` (sort on a chosen field) |
 | `count` | | |
-| `histogram` | `histogram_interval` | |
+| `histogram` | `histogram_interval` | Positive integer followed by ms, s, m, h or d (for example 15m). |
 | `terms` | `group_by` | |
 | `stats` | `stats_field` | `group_by` |
 | `grouped_top_hits` | `group_by`, `sort_by` | `top_hits_size` |

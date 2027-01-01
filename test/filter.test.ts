@@ -3,7 +3,29 @@ import { describe, expect, it } from "vitest";
 import { SchemaCatalog } from "../src/kibana/schema_catalog.js";
 import { SourceCatalog } from "../src/kibana/source_catalog.js";
 import { executeFilter, filterInputSchema } from "../src/tools/filter.js";
+import { queryInputSchema } from "../src/tools/query.js";
 import type { SourceDefinition, SourceFieldDescriptor } from "../src/types.js";
+
+it("validates fixed histogram intervals before querying Kibana", () => {
+  const common = {
+    source_ids: ["app-logs"],
+    start_time: "2026-04-02T12:00:00Z",
+    end_time: "2026-04-02T12:05:00Z",
+    mode: "histogram",
+  };
+  for (const parse of [
+    (histogram_interval: string) => queryInputSchema.parse({ ...common, histogram_interval }),
+    (histogram_interval: string) =>
+      filterInputSchema.parse({ ...common, field: "trace_id", value: "abc", histogram_interval }),
+  ]) {
+    for (const interval of ["5ms", "1s", "15m", "2h", "1d"]) {
+      expect(parse(interval).histogram_interval).toBe(interval);
+    }
+    for (const interval of ["5 minutes", "1M", "abc", "0s", "1.5h"]) {
+      expect(() => parse(interval)).toThrow(/ms, s, m, h or d/);
+    }
+  }
+});
 
 const source: SourceDefinition = {
   id: "app-logs",
