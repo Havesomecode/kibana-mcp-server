@@ -99,6 +99,16 @@ Documentation sources: `website/`. Support and release policy: `docs/project/`. 
 ## Contributors
 
 <!-- contributors:start -->
+
+<a href="https://github.com/Zacaria"><img src="https://avatars.githubusercontent.com/u/5860751?v=4&s=96" width="48" height="48" alt="Zacaria"></a>
+<a href="https://github.com/Romakita"><img src="https://avatars.githubusercontent.com/u/1763311?v=4&s=96" width="48" height="48" alt="Romakita"></a>
+<a href="https://github.com/Ankitkumar1141"><img src="https://avatars.githubusercontent.com/u/194701951?v=4&s=96" width="48" height="48" alt="Ankitkumar1141"></a>
+<a href="https://github.com/Phoenix0531-sudo"><img src="https://avatars.githubusercontent.com/u/102298876?v=4&s=96" width="48" height="48" alt="Phoenix0531-sudo"></a>
+<a href="https://github.com/judelahage"><img src="https://avatars.githubusercontent.com/u/106047025?v=4&s=96" width="48" height="48" alt="judelahage"></a>
+<a href="https://github.com/ccsdsg2001"><img src="https://avatars.githubusercontent.com/u/101807196?v=4&s=96" width="48" height="48" alt="ccsdsg2001"></a>
+<a href="https://github.com/sar-kaar"><img src="https://avatars.githubusercontent.com/u/51024561?v=4&s=96" width="48" height="48" alt="sar-kaar"></a>
+<a href="https://github.com/camfou"><img src="https://avatars.githubusercontent.com/u/282491?v=4&s=96" width="48" height="48" alt="camfou"></a>
+
 <!-- contributors:end -->
 
 ## Development
