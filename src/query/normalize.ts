@@ -133,6 +133,7 @@ function buildNextCursor(
     plan.mode !== "hits" ||
     plan.sourceQueries.length !== 1 ||
     hitsCount === 0 ||
+    hitsCount < plan.limit ||
     totalCount <= hitsCount
   ) {
     return undefined;
@@ -325,12 +326,8 @@ export function normalizeQueryResponse(
     const normalized = executions.map(normalizeHits);
     const allHits = normalized.flatMap((entry) => entry.hits);
     const hits = sortHitsGlobally(plan, allHits).slice(0, plan.limit);
-    const nextCursor = buildNextCursor(
-      plan,
-      executions,
-      hits.length,
-      normalized.reduce((sum, entry) => sum + entry.total, 0),
-    );
+    const total = normalized.reduce((sum, entry) => sum + entry.total, 0);
+    const nextCursor = buildNextCursor(plan, executions, hits.length, total);
     return {
       query_echo: {
         source_ids: plan.sourceIds,
@@ -351,9 +348,9 @@ export function normalizeQueryResponse(
         })),
         ...(advisories.length > 0 ? { advisories } : {}),
         limit: plan.limit,
-        truncated: allHits.length > plan.limit,
+        truncated: total > hits.length || allHits.length > hits.length,
       },
-      total: normalized.reduce((sum, entry) => sum + entry.total, 0),
+      total,
       ...(nextCursor ? { next_cursor: nextCursor } : {}),
       hits,
     };
@@ -448,6 +445,13 @@ export function normalizeQueryResponse(
     };
   }
 
+  const omitted = executions.reduce((sum, execution) => {
+    const raw = asRecord(rawResponseWithAggs(execution));
+    const groups = asRecord(asRecord(raw.aggs).groups ?? asRecord(raw.aggregations).groups);
+    const count = groups.sum_other_doc_count;
+    return typeof count === "number" && count > 0 ? sum + count : sum;
+  }, 0);
+
   if (plan.mode === "grouped_top_hits") {
     const groupedHits = executions.map((execution) => normalizeGroupedTopHits(plan, execution));
 
@@ -469,12 +473,12 @@ export function normalizeQueryResponse(
         limit: plan.limit,
         top_hits_size: plan.topHitsSize,
         group_by: plan.groupBy,
-        truncated: false,
+        truncated: omitted > 0,
       },
       total: groupedHits.reduce(
         (sum, entry) =>
           sum + entry.buckets.reduce((bucketSum, bucket) => bucketSum + bucket.count, 0),
-        0,
+        omitted,
       ),
       grouped_hits: groupedHits,
     };
@@ -503,12 +507,12 @@ export function normalizeQueryResponse(
       ...(advisories.length > 0 ? { advisories } : {}),
       limit: plan.limit,
       group_by: plan.groupBy,
-      truncated: false,
+      truncated: omitted > 0,
     },
     total: groups.reduce(
       (sum, group) =>
         sum + group.buckets.reduce((bucketSum, bucket) => bucketSum + bucket.count, 0),
-      0,
+      omitted,
     ),
     groups,
   };

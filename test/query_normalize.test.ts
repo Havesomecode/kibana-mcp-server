@@ -102,6 +102,16 @@ describe("normalizeQueryResponse", () => {
       },
     ]);
     expect(result.groups?.[0]?.buckets[0]?.key).toBe("CACHE_REFRESH");
+    expect(result.query_echo.truncated).toBe(false);
+
+    for (const mode of ["terms", "grouped_top_hits"] as const) {
+      const groups = { buckets: [{ key: "CACHE_REFRESH", doc_count: 2 }], sum_other_doc_count: 3 };
+      const partial = normalizeQueryResponse({ ...plan, mode }, [
+        { source, rawResponse: { aggregations: { groups } } },
+      ]);
+      expect(partial.query_echo.truncated).toBe(true);
+      expect(partial.total).toBe(5);
+    }
   });
 
   it("globally sorts and truncates multi-source hits by the requested sort field", () => {
@@ -214,7 +224,7 @@ describe("normalizeQueryResponse", () => {
       ],
     };
 
-    const result = normalizeQueryResponse(plan, [
+    const executions = [
       {
         source,
         rawResponse: {
@@ -235,8 +245,15 @@ describe("normalizeQueryResponse", () => {
           },
         },
       },
-    ]);
+    ];
 
+    const result = normalizeQueryResponse(plan, executions);
+    expect(result.query_echo.truncated).toBe(true);
+    const last = normalizeQueryResponse(
+      { ...plan, limit: 3, cursor: result.next_cursor },
+      executions,
+    );
+    expect(last.next_cursor).toBeUndefined();
     expect(result.next_cursor).toBeDefined();
   });
 });
