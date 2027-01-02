@@ -98,7 +98,8 @@ Documentation sources: `website/`. Support and release policy: `docs/project/`. 
 
 ## Contributors
 
-[![Contributors](https://contrib.rocks/image?repo=Havesomecode/kibana-mcp-server)](https://github.com/Havesomecode/kibana-mcp-server/graphs/contributors)
+<!-- contributors:start -->
+<!-- contributors:end -->
 
 ## Development
 

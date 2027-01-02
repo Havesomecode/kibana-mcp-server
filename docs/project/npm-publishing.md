@@ -14,7 +14,7 @@ Confirm maintainer control of `@havesomecode` and `@havesomecode/kibana-mcp-serv
 
 ## Repo-Side Publish Workflow
 
-Use `.github/workflows/release.yml`. On normal `master` pushes it runs `npm run verify` before `semantic-release`. Releasable history produces an npm version, Git tag, and GitHub Release from one event, using GitHub OIDC—not npm automation tokens.
+Use `.github/workflows/release.yml`. On normal `master` pushes it runs `npm run verify` before `semantic-release`. If `contributors.yml` updated the README meanwhile, the release includes that commit. Releasable history produces an npm version, Git tag, and GitHub Release from one event, using GitHub OIDC—not npm automation tokens.
 
 ## npm-Side Setup
 
