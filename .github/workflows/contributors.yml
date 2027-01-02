@@ -1,0 +1,45 @@
+name: Contributors
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: contributors
+jobs:
+  readme:
+    # Forks keep their own README untouched.
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Update the avatars in the README
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/contents/README.md" > readme.json
+          # GitHub caches the contributors list for a few hours: recent commits add who just arrived.
+          gh api "$api/contributors?per_page=100" --paginate --jq '.[]' > people.json
+          gh api "$api/commits?per_page=100" --jq '.[].author | select(.login)' >> people.json
+          jq -n --slurpfile readme readme.json --slurpfile people people.json '
+            "<!-- contributors:start -->" as $start | "<!-- contributors:end -->" as $end
+            | (reduce ($people[] | select(.type == "User")) as $p ([];
+                if any(.[]; .login == $p.login) then . else . + [$p] end)) as $users
+            | ($readme[0].content | gsub("\n"; "") | @base64d) as $old
+            | ($old | split($start)) as $a | ($a[1] // "" | split($end)) as $b
+            | if ($a | length) != 2 or ($b | length) != 2 then error("README.md needs one contributors:start and one contributors:end marker") else . end
+            | if [$b[0] | scan("alt=\"([^\"]+)\"")[0]] | sort == ($users | map(.login) | sort) then empty else
+                ($users | map("<a href=\"https://github.com/\(.login)\"><img src=\"\(.avatar_url)&s=96\" width=\"48\" height=\"48\" alt=\"\(.login)\"></a>") | join("\n")) as $avatars
+                | {message: "docs: update contributors", sha: $readme[0].sha,
+                   content: ($a[0] + $start + "\n\n" + $avatars + "\n\n" + $end + $b[1] | @base64)}
+              end' > update.json
+          if [ -s update.json ]; then
+            gh api -X PUT "$api/contents/README.md" --input update.json --jq .commit.html_url
+          else
+            echo "Contributors already up to date."
+          fi

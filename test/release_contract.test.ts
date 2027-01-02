@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = process.cwd();
@@ -85,6 +86,48 @@ describe("release contract", () => {
       });
       expect(result.status, title).toBe(expected);
       expect(result.stderr, title).not.toContain("injected");
+    }
+  });
+
+  it("releases on top of the contributors commit, never on unverified code", () => {
+    const script = readFileSync(resolve(repoRoot, ".github/workflows/release.yml"), "utf8")
+      .replace(/\r\n/g, "\n")
+      .match(
+        /- name: Follow the contributors commit\n(?: {8}#.*\n)* {8}run: \|\n((?: {10}.*\n)+)/,
+      )?.[1];
+    expect(script).toBeDefined();
+
+    const root = mkdtempSync(join(tmpdir(), "release-follow-"));
+    const origin = join(root, "origin");
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync("git", args, { cwd, encoding: "utf8", stdio: "pipe" }).trim();
+    const commit = (file: string) => {
+      writeFileSync(join(origin, file), `${file} updated\n`);
+      git(origin, "add", file);
+      git(
+        origin,
+        ...["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"],
+        ...["commit", "--quiet", "--no-verify", "-m", `docs: ${file}`],
+      );
+      return git(origin, "rev-parse", "HEAD");
+    };
+    try {
+      git(root, "init", "--quiet", "--initial-branch=master", origin);
+      const verified = commit("index.ts");
+      git(root, "clone", "--quiet", origin, "checkout");
+      const checkout = join(root, "checkout");
+      const headAfterStep = () => {
+        execFileSync("bash", ["-e", "-c", script ?? ""], { cwd: checkout, stdio: "pipe" });
+        return git(checkout, "rev-parse", "HEAD");
+      };
+
+      expect(headAfterStep()).toBe(verified);
+      const contributors = commit("README.md");
+      expect(headAfterStep()).toBe(contributors);
+      commit("unverified.ts");
+      expect(headAfterStep()).toBe(contributors);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 

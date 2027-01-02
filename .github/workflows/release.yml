@@ -27,6 +27,13 @@ jobs:
         run: npm ci
       - name: Verify
         run: npm run verify
+      - name: Follow the contributors commit
+        # contributors.yml may have pushed the README meanwhile, and semantic-release skips a branch that is behind.
+        run: |
+          git fetch origin master
+          if git diff --quiet HEAD FETCH_HEAD -- . ':(exclude)README.md'; then
+            git merge --ff-only FETCH_HEAD
+          fi
       - name: Publish release
         run: npm run release
         env:
